@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Migration Rig — Free In-Browser Tool · NavigatorsLab</title>
+  <meta name="description" content="Catch ACCESS EXCLUSIVE write locks, checksum drift &amp; broken DB rollbacks offline. Free, MIT open-source, 100% in-browser with zero uploads. Live on navigatorslab.com/Migration-Rig and GitHub Pages.">
+  <meta property="og:title" content="Migration Rig — NavigatorsLab">
+  <meta property="og:description" content="Catch ACCESS EXCLUSIVE write locks, checksum drift &amp; broken DB rollbacks offline">
+  <meta property="og:image" content="./og.png">
+  <meta property="og:url" content="https://navigatorslab.com/Migration-Rig">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="./og.png">
+  <meta name="theme-color" content="#eef1f5">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #eef1f5;
+      --card: #ffffff;
+      --ink: #121720;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --accent: #ea580c;
+      --accent-ink: #ffffff;
+      --accent2: #0d9488;
+      --badge-bg: rgba(234,88,12,0.11);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(900px 480px at 90% -10%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%),
+        radial-gradient(700px 440px at 0% 100%, color-mix(in srgb, var(--accent2) 10%, transparent), transparent 60%),
+        var(--bg);
+      color: var(--ink);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      line-height: 1.6;
+    }
+    a { color: var(--accent); }
+    main { max-width: 1020px; margin: 0 auto; padding: 36px 22px 76px; }
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+      padding-bottom: 18px; margin-bottom: 34px; border-bottom: 1px solid var(--border);
+      font-family: Consolas, monospace; font-size: 12px;
+    }
+    .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font-weight: 700; }
+    .mark {
+      padding: 5px 9px; border-radius: 6px; background: var(--accent); color: var(--accent-ink);
+      font-weight: 800; letter-spacing: 0.04em;
+    }
+    .top-links { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+    .top-links a { text-decoration: none; color: var(--muted); }
+    .top-links a:hover { color: var(--ink); }
+    .kicker {
+      display: inline-block; font-family: Consolas, monospace; font-size: 12px; font-weight: 700;
+      letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent);
+      background: var(--badge-bg); border: 1px solid var(--border); padding: 5px 12px; border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    h1 { margin: 0 0 12px; font-size: clamp(32px, 5vw, 54px); line-height: 1.06; letter-spacing: -0.03em; }
+    .lede { font-size: 18px; color: var(--muted); max-width: 760px; margin: 0 0 22px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+    .badges span {
+      font-family: Consolas, monospace; font-size: 12px; padding: 4px 11px; border-radius: 999px;
+      background: var(--card); border: 1px solid var(--border); color: var(--ink);
+    }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 28px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 13px 22px; border-radius: 10px;
+      text-decoration: none; font-weight: 700; font-size: 15px; border: 1px solid var(--border);
+    }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .btn-secondary { background: var(--card); color: var(--ink); }
+    .btn-ghost { background: transparent; color: var(--ink); }
+    .vid-wrap {
+      width: 100%; aspect-ratio: 16 / 9; background: #05070d; border-radius: 14px;
+      overflow: hidden; border: 1px solid var(--border); margin: 22px 0 8px;
+    }
+    .vid-wrap video { width: 100%; height: 100%; object-fit: contain; display: block; background: #05070d; }
+    .caption { font-family: Consolas, monospace; font-size: 12px; color: var(--muted); text-align: center; margin: 0 0 32px; }
+    .shot { width: 100%; display: block; border-radius: 14px; border: 1px solid var(--border); margin: 18px 0 8px; }
+    h2 { font-size: 24px; margin: 42px 0 14px; letter-spacing: -0.02em; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px;
+    }
+    .card small {
+      display: block; font-family: Consolas, monospace; font-size: 11px; font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px;
+    }
+    .card strong { display: block; margin-bottom: 6px; font-size: 15px; }
+    .card p { margin: 0; font-size: 13.5px; color: var(--muted); }
+    .proof {
+      margin-top: 14px; padding: 12px 15px; border-radius: 10px;
+      background: var(--card); border: 1px solid var(--border);
+      font-family: Consolas, monospace; font-size: 12.5px; color: var(--accent); overflow-x: auto;
+    }
+    ol.steps { padding-left: 20px; margin: 0; display: grid; gap: 10px; }
+    ol.steps li { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 13px 16px; list-style-position: inside; }
+    ol.steps li strong { color: var(--ink); }
+    ol.steps li span { display: block; margin-top: 4px; color: var(--muted); font-size: 14px; }
+    .suite { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+    .suite a {
+      display: block; text-decoration: none; background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px 16px; color: var(--ink);
+    }
+    .suite a:hover { border-color: var(--accent); }
+    .suite a small { display: block; color: var(--muted); font-size: 13px; margin-top: 4px; }
+    footer {
+      margin-top: 52px; padding-top: 20px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+      font-size: 13px; color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav class="topbar" aria-label="Primary">
+      <a class="brand" href="https://navigatorslab.com/Migration-Rig"><span class="mark">T148</span><span>NavigatorsLab · Migration Rig</span></a>
+      <div class="top-links">
+        <a href="https://navigatorslab.com/Migration-Rig">navigatorslab.com/Migration-Rig</a>
+        <a href="./demo.html">Live Tool (Pages)</a>
+        <a href="https://github.com/Kayforkind/NavigatorsLab-Migration-Rig">GitHub Repo ↗</a>
+      </div>
+    </nav>
+
+    <span class="kicker">Structural Engineering Blueprint &amp; Hazard Telemetry (Drafting Steel &amp; Safety Orange) · Audited 96/100</span>
+    <h1>Migration Rig</h1>
+    <p class="lede">Verifies up/down roundtrip row-checksum parity, blocks non-concurrent index locks on large tables, flags irreversible DROP/TRUNCATE steps, and checks FK indexes.</p>
+
+    <div class="badges">
+      <span>MIT Open Source</span>
+      <span>100% In-Browser</span>
+      <span>Zero Uploads</span>
+      <span>Zero Dependencies</span>
+      <span>Strict CSP</span>
+      <span>Chromium E2E Verified</span>
+    </div>
+
+    <div class="cta-row">
+      <a class="btn btn-primary" href="https://navigatorslab.com/Migration-Rig">Open on navigatorslab.com ↗</a>
+      <a class="btn btn-secondary" href="./demo.html">Launch Live Tool Here →</a>
+      <a class="btn btn-ghost" href="https://github.com/Kayforkind/NavigatorsLab-Migration-Rig">View Source on GitHub</a>
+    </div>
+
+    <div class="vid-wrap">
+      <video src="./demo.mp4" poster="./poster.jpg" controls playsinline preload="metadata"></video>
+    </div>
+    <p class="caption">Live 1280×720 walkthrough of Migration Rig — recorded directly from the zero-dependency standalone build.</p>
+
+    <h2>Interactive UI Preview</h2>
+    <img class="shot" src="./shot.png" alt="Migration Rig live diagnostic interface">
+    <p class="caption">Runs identically on <a href="https://navigatorslab.com/tools/migrationrig.html">navigatorslab.com</a>, <a href="./demo.html">GitHub Pages</a>, and offline via <code>npm start</code>.</p>
+
+    <h2>Input → Deterministic Engine → Verified Output</h2>
+    <div class="grid">
+      <div class="card"><small>1 · Raw Input</small><strong>migration-audit-register.json (3 migrations, 100k lock threshold)</strong><p>Non-concurrent `CREATE INDEX` on 2.4M-row `invoices` table; `DROP COLUMN` with rollback checksum drift (`sha256:99b2 != sha256:00ff`); missing `downSql` + unindexed FK.</p></div>
+      <div class="card"><small>2 · Local Engine</small><strong>Zero-Dependency Deterministic Core</strong><p>Deterministic DDL &amp; roundtrip verifier audits lock hazard scale, up/down SHA-256 checksum parity, destructive DDL operations, and unindexed foreign keys.</p></div>
+      <div class="card"><small>3 · Verified Output</small><strong>Log-Scale Lock Blast-Radius Plates + SHA-256 Parity Bridges + Receipt</strong><p>Case Gate: Blocked · 2 Rollback Breaks · 2 Lock/DDL Hazards · Expand-Contract remediation pills per migration.</p></div>
+    </div>
+    <div class="proof">GATE: BLOCKED | idx_invoices (2.4M rows): WRITE LOCK -&gt; Use CONCURRENTLY | split_names: CHECKSUM DRIFT sha256:99b2 != 00ff</div>
+
+    <h2>Key Capabilities</h2>
+    <div class="grid">
+      <div class="card"><small>Module 01</small><strong>Up/Down Checksum Parity Check</strong><p>Load migration verification records (migrationId, tableRows, upSql, downSql, preChecksum, postRollbackChecksum).</p></div>
+      <div class="card"><small>Module 02</small><strong>Large-Table Lock Hazard Scanner</strong><p>Verify `downSql` exists and restores `postRollbackChecksum === preChecksum`.</p></div>
+      <div class="card"><small>Module 03</small><strong>Non-Concurrent Index Blocker</strong><p>Scan `upSql` on tables &gt;= 100k rows for `CREATE INDEX` without `CONCURRENTLY`.</p></div>
+      <div class="card"><small>Module 04</small><strong>Destructive DDL Guard</strong><p>Flag `DROP COLUMN` / `DROP TABLE` / `TRUNCATE` lacking expand-contract safety.</p></div>
+    </div>
+
+    <h2>How to Use</h2>
+    <ol class="steps">
+      <li><strong>Step 1: Load Database Migration Register (JSON)</strong><span>Paste or import migration audit records (`migrationId`, `tableRows`, `upSql`, `downSql`, `preChecksum`, `postRollbackChecksum`), or pick a scenario in `#preset-bar`.</span></li>
+      <li><strong>Step 2: Run Migration Rig &amp; Review Inspection Plates</strong><span>Inspect each migration plate: log-scale **Table Lock Blast-Radius** bars against the 100K limit, visual **UP ⇄ DOWN SHA-256 Parity Bridges**, and contextual `FIX:` expand-contract hints.</span></li>
+      <li><strong>Step 3: Focus Findings by Plate or Severity</strong><span>Click **Focus Findings** on any plate or filter by `CRITICAL` / `HIGH` / `MEDIUM` to inspect exact DDL failure details.</span></li>
+      <li><strong>Step 4: Export Pre-Deploy Migration Receipt</strong><span>Click **Export JSON** to download `t148-receipt.json` for your change-management ticket or pull request.</span></li>
+    </ol>
+
+    <h2>More NavigatorsLab Dev &amp; QA Open-Source Tools</h2>
+    <div class="suite">
+      <a href="https://navigatorslab.com/Playwright-Trace-Forensics"><strong>🛰️ Playwright Trace Forensics</strong><small>Pinpoint pre-hydration dead clicks, brittle selectors &amp; 5xx trace waterfalls locally</small></a>
+      <a href="https://navigatorslab.com/A11y-Tree-Diff"><strong>♿ A11y Tree Diff</strong><small>Catch stripped accessible names, role demotions &amp; keyboard lockouts before deploy</small></a>
+      <a href="https://navigatorslab.com/Webhook-Idempotency"><strong>🔐 Webhook Idempotency</strong><small>Block double-billing retries, 300s timestamp skew breaches &amp; stale event overwrites</small></a>
+      <a href="https://navigatorslab.com/Contract-Harness"><strong>📐 Contract Harness</strong><small>Brokerless consumer-vs-provider JSON contract verifier for breaking renames &amp; enums</small></a>
+      <a href="https://navigatorslab.com/Flake-Radar"><strong>📡 Flake Radar</strong><small>Expose retry-masked CI flakes, compute transition entropy &amp; enforce quarantine SLAs</small></a>
+      <a href="https://navigatorslab.com/tools/"><strong>🧭 Full NavigatorsLab Tools Hub</strong><small>Explore all free in-browser privacy, PDF, and developer utilities</small></a>
+    </div>
+
+    <footer>
+      <span>MIT License · Copyright © 2026 <a href="https://navigatorslab.com/">NavigatorsLab</a></span>
+      <span><a href="https://github.com/Kayforkind/NavigatorsLab-Migration-Rig">Source</a> · <a href="./demo.html">Run Demo</a> · <a href="https://navigatorslab.com/Migration-Rig">Live App</a></span>
+    </footer>
+  </main>
+</body>
+</html>

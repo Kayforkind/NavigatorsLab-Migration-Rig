@@ -1,0 +1,35 @@
+{
+  "appId": "T148",
+  "name": "Migration Rig",
+  "mode": "audit",
+  "expectedMinFindings": 1,
+  "input": {
+    "largeTableThreshold": 100000,
+    "records": [
+      {
+        "migrationId": "20261110_01_idx_invoices",
+        "tableRows": 2400000,
+        "upSql": "CREATE INDEX idx_invoices_org ON invoices(org_id);",
+        "downSql": "DROP INDEX idx_invoices_org;",
+        "preChecksum": "sha256:88a1",
+        "postRollbackChecksum": "sha256:88a1"
+      },
+      {
+        "migrationId": "20261110_02_split_names",
+        "tableRows": 85000,
+        "upSql": "ALTER TABLE users DROP COLUMN full_name;",
+        "downSql": "ALTER TABLE users ADD COLUMN full_name TEXT;",
+        "preChecksum": "sha256:99b2",
+        "postRollbackChecksum": "sha256:00ff"
+      },
+      {
+        "migrationId": "20261110_03_audit_fk",
+        "tableRows": 12000,
+        "upSql": "ALTER TABLE events ADD COLUMN actor_id UUID REFERENCES users(id);",
+        "downSql": "",
+        "preChecksum": "sha256:11c3",
+        "postRollbackChecksum": "sha256:11c3"
+      }
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+# NOTICE — Third-Party Components
+
+Migration Rig (part of NavigatorsLab Open Source) is MIT-licensed (see LICENSE).
+
+This application ships with **zero third-party runtime dependencies** and **zero external CDN assets**:
+- Core engine (`logic.js`): 100% original zero-dependency JavaScript (UMD).
+- Interactive UI (`demo.html`, `assets/styles.css`, `assets/app.js`): pure standards-based HTML5, CSS3, inline SVG, and vanilla JavaScript.
+- Local server (`server.cjs`) & unit tests (`test.cjs`): Node.js standard library only (`node:http`, `node:fs`, `node:path`, `node:test`, `node:assert/strict`).
