@@ -23,6 +23,7 @@
   let activeSeverity = 'all';
   let activePlateFilter = 'all';
   let activePresetId = (spec.presets && spec.presets[0] && spec.presets[0].id) || null;
+  let activeSourceFilename = null;
   let focusedMigrationId = null;
 
   function el(tag, cls, txt) {
@@ -83,31 +84,101 @@
   }
 
   function safeParseRegister(rawInput) {
+    const str = typeof rawInput === 'string' ? rawInput : '';
+    if (typeof rawInput === 'string' && !str.trim()) {
+      return { valid: false, empty: true, format: 'empty', records: [], rowLimit: 100000, itemCount: 0, lineCount: 0 };
+    }
     try {
+      if (typeof Tool.parseExternalFormat === 'function') {
+        const parsed = Tool.parseExternalFormat(rawInput, activeSourceFilename || undefined);
+        if (parsed.format === 'json') {
+          const payload = parsed.payload;
+          const records = Array.isArray(payload)
+            ? payload
+            : (Array.isArray(payload && payload.records) ? payload.records : []);
+          const thresholdRaw = payload && payload.largeTableThreshold != null ? Number(payload.largeTableThreshold) : 100000;
+          const rowLimit = Number.isFinite(thresholdRaw) && thresholdRaw >= 1 ? thresholdRaw : 100000;
+          return {
+            valid: records.length > 0,
+            empty: false,
+            format: 'json',
+            records,
+            rowLimit,
+            itemCount: records.length,
+            lineCount: str ? str.split('\n').length : 0,
+            parsed
+          };
+        }
+        if (parsed.format === 'sql') {
+          const itemCount = (parsed.upStatements || []).length;
+          return {
+            valid: itemCount > 0 || (parsed.downStatements || []).length > 0,
+            empty: false,
+            format: 'sql',
+            records: [],
+            rowLimit: parsed.largeTableThreshold || 100000,
+            itemCount,
+            lineCount: parsed.lineCount || 0,
+            parsed
+          };
+        }
+        if (parsed.format === 'prisma') {
+          const itemCount = (parsed.models || []).length;
+          return {
+            valid: itemCount > 0,
+            empty: false,
+            format: 'prisma',
+            records: [],
+            rowLimit: parsed.largeTableThreshold || 100000,
+            itemCount,
+            lineCount: parsed.lineCount || 0,
+            parsed
+          };
+        }
+        if (parsed.format === 'alembic') {
+          const itemCount = (parsed.ops || []).length;
+          return {
+            valid: itemCount > 0 || Boolean(parsed.upgradeRange || parsed.downgradeRange),
+            empty: false,
+            format: 'alembic',
+            records: [],
+            rowLimit: parsed.largeTableThreshold || 100000,
+            itemCount,
+            lineCount: parsed.lineCount || 0,
+            parsed
+          };
+        }
+      }
       const parsed = typeof rawInput === 'string'
         ? (rawInput.trim() ? JSON.parse(rawInput) : null)
         : rawInput;
-      if (!parsed) return { valid: false, empty: true, records: [], rowLimit: 100000 };
+      if (!parsed) return { valid: false, empty: true, format: 'empty', records: [], rowLimit: 100000, itemCount: 0, lineCount: 0 };
       const records = Array.isArray(parsed)
         ? parsed
         : (Array.isArray(parsed.records) ? parsed.records : []);
       const thresholdRaw = parsed && parsed.largeTableThreshold != null ? Number(parsed.largeTableThreshold) : 100000;
       const rowLimit = Number.isFinite(thresholdRaw) && thresholdRaw >= 1 ? thresholdRaw : 100000;
-      return { valid: true, empty: false, records, rowLimit };
+      return { valid: true, empty: false, format: 'json', records, rowLimit, itemCount: records.length, lineCount: str.split('\n').length };
     } catch (err) {
-      return { valid: false, empty: false, records: [], rowLimit: 100000 };
+      return { valid: false, empty: false, format: 'invalid', records: [], rowLimit: 100000, itemCount: 0, lineCount: 0 };
     }
   }
 
   function updateLiveTelemetry() {
     const raw = collectInput();
     const info = safeParseRegister(raw);
+    const pillLabels = {
+      json: 'JSON VALID',
+      sql: 'RAW SQL VALID',
+      prisma: 'PRISMA VALID',
+      alembic: 'ALEMBIC VALID'
+    };
     if (syntaxPill) {
       if (info.empty) {
         syntaxPill.textContent = 'EMPTY INPUT';
         syntaxPill.dataset.state = 'empty';
       } else if (info.valid) {
-        syntaxPill.textContent = 'JSON VALID';
+        syntaxPill.textContent = pillLabels[info.format] || 'INPUT VALID';
         syntaxPill.dataset.state = 'valid';
       } else {
         syntaxPill.textContent = 'SYNTAX ERROR';
@@ -115,18 +186,31 @@
       }
     }
     if (liveRecordCount) {
-      liveRecordCount.textContent = info.valid ? String(info.records.length) : '—';
+      if (!info.valid) liveRecordCount.textContent = '—';
+      else if (info.format === 'sql') liveRecordCount.textContent = info.itemCount + ' stmt(s)';
+      else if (info.format === 'prisma') liveRecordCount.textContent = info.itemCount + ' model(s)';
+      else if (info.format === 'alembic') liveRecordCount.textContent = info.itemCount + ' op(s)';
+      else liveRecordCount.textContent = String(info.records.length);
     }
     if (liveThreshold) {
-      liveThreshold.textContent = info.valid ? info.rowLimit.toLocaleString() + ' rows' : '—';
+      if (!info.valid) liveThreshold.textContent = '—';
+      else if (info.format === 'sql' && info.parsed && info.parsed.meta) {
+        liveThreshold.textContent = info.parsed.meta.hasLockTimeout ? 'LOCK GUARD ON' : 'NO LOCK GUARD';
+      } else if (info.format === 'prisma' || info.format === 'alembic') {
+        liveThreshold.textContent = 'STATIC AST';
+      } else {
+        liveThreshold.textContent = info.rowLimit.toLocaleString() + ' rows';
+      }
     }
     if (livePeakRows) {
-      if (info.valid && info.records.length) {
+      if (info.valid && info.format === 'json' && info.records.length) {
         const peak = info.records.reduce((mx, r) => {
           const n = Number(r && r.tableRows);
           return Number.isFinite(n) && n > mx ? n : mx;
         }, 0);
         livePeakRows.textContent = peak.toLocaleString() + ' rows';
+      } else if (info.valid && info.format !== 'json') {
+        livePeakRows.textContent = info.lineCount + ' lines · ' + info.format.toUpperCase();
       } else {
         livePeakRows.textContent = '—';
       }
@@ -156,20 +240,51 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function copyTextToClipboard(text, onSuccess, onError) {
+    const str = String(text == null ? '' : text);
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(str).then(onSuccess).catch(() => {
+        fallbackCopy(str, onSuccess, onError);
+      });
+      return;
+    }
+    fallbackCopy(str, onSuccess, onError);
+  }
+
+  function fallbackCopy(str, onSuccess, onError) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = str;
+      ta.className = 'sr-copy-buffer';
+      ta.setAttribute('readonly', '');
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      if (ok) onSuccess();
+      else if (onError) onError(new Error('Clipboard copy blocked by browser.'));
+    } catch (err) {
+      if (onError) onError(err);
+    }
+  }
+
   function handleLocalFile(file) {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
       const raw = String(reader.result || '');
       try {
-        const imported = Tool.parseExternalFormat ? Tool.parseExternalFormat(raw, file.name) : raw;
+        if (typeof Tool.parseExternalFormat === 'function') {
+          Tool.parseExternalFormat(raw, file.name);
+        }
         activePresetId = null;
+        activeSourceFilename = file.name;
         syncPresetChips();
-        applyInputData(imported);
-        setStatus('Imported local register: ' + file.name, 'good');
+        applyInputData(raw);
+        setStatus('Imported local artifact: ' + file.name, 'good');
         execute();
       } catch (err) {
-        setStatus('Import error: ' + err.message, 'bad');
+        setStatus('Import error (' + file.name + '): ' + err.message, 'bad');
       }
     };
     reader.readAsText(file);
@@ -186,6 +301,7 @@
       b.setAttribute('data-preset', presetKey);
       b.addEventListener('click', () => {
         activePresetId = presetKey;
+        activeSourceFilename = p.filename || null;
         syncPresetChips();
         applyInputData(p.input);
         setStatus('Loaded scenario preset: ' + p.label, 'neutral');
@@ -196,10 +312,10 @@
 
     if (typeof Tool.parseExternalFormat === 'function' || spec.mode === 'audit' || spec.mode === 'text') {
       const dropLabel = el('label', 'file-drop');
-      dropLabel.appendChild(el('span', '', 'Import local JSON file'));
+      dropLabel.appendChild(el('span', '', 'Import .sql / .prisma / .py / .json'));
       const fileIn = document.createElement('input');
       fileIn.type = 'file';
-      fileIn.accept = '.json,.txt,application/json';
+      fileIn.accept = '.sql,.prisma,.py,.json,.txt,application/json,text/plain';
       fileIn.addEventListener('change', (ev) => {
         const f = ev.target.files && ev.target.files[0];
         handleLocalFile(f);
@@ -233,11 +349,28 @@
     area.dataset.key = 'input';
     area.rows = 11;
     area.spellcheck = false;
+    area.placeholder = 'Paste JSON register, raw PostgreSQL/MySQL .sql DDL, Prisma schema.prisma, or Alembic .py migration — or drag & drop a file here...';
     area.value = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
     area.addEventListener('input', () => {
       activePresetId = null;
+      activeSourceFilename = null;
       syncPresetChips();
       updateLiveTelemetry();
+    });
+    area.addEventListener('dragover', (ev) => {
+      ev.preventDefault();
+      area.classList.add('drag-over');
+    });
+    area.addEventListener('dragleave', () => {
+      area.classList.remove('drag-over');
+    });
+    area.addEventListener('drop', (ev) => {
+      const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+      if (f) {
+        ev.preventDefault();
+        area.classList.remove('drag-over');
+        handleLocalFile(f);
+      }
     });
     wrap.append(lbl, area);
     fields.appendChild(wrap);
@@ -257,40 +390,65 @@
     const down = String((rec && rec.downSql) || '').trim();
     const pre = rec && rec.preChecksum != null ? String(rec.preChecksum).trim() : '';
     const post = rec && rec.postRollbackChecksum != null ? String(rec.postRollbackChecksum).trim() : '';
+    const sourceFormat = (rec && rec.sourceFormat) || 'json';
+    const isExternal = sourceFormat !== 'json';
+    const startLine = rec && Number.isInteger(rec.startLine) ? rec.startLine : null;
+    const issuesList = Array.isArray(rec && rec.issues) ? rec.issues : [];
 
-    const hasMissingDown = !down || /^--\s*(noop|irreversible)/i.test(down);
-    const hasDrift = Boolean(pre && post && pre !== post);
-    const hasIncompleteChecksum = Boolean((pre && !post) || (!pre && post));
-    const hasWriteLock = safeRows >= rowLimit && /CREATE\s+(UNIQUE\s+)?INDEX\b/i.test(up) && !/CONCURRENTLY/i.test(up);
+    const hasMissingDown = isExternal
+      ? Boolean(rec.hasMissingDown)
+      : (!down || /^--\s*(noop|irreversible)/i.test(down));
+    const hasDrift = !isExternal && Boolean(pre && post && pre !== post);
+    const hasIncompleteChecksum = !isExternal && Boolean((pre && !post) || (!pre && post));
+    const hasWriteLock = isExternal
+      ? Boolean(rec.hasWriteLock)
+      : (safeRows >= rowLimit && /CREATE\s+(UNIQUE\s+)?INDEX\b/i.test(up) && !/CONCURRENTLY/i.test(up));
     const isConcurrentLarge = safeRows >= rowLimit && /CREATE\s+(UNIQUE\s+)?INDEX\b/i.test(up) && /CONCURRENTLY/i.test(up);
-    const hasDestructive = /\b(DROP\s+COLUMN|DROP\s+TABLE|TRUNCATE)\b/i.test(up);
-    const hasUnindexedFk = /\bREFERENCES\b/i.test(up) && !/CREATE\s+(UNIQUE\s+)?INDEX/i.test(up);
+    const hasDestructive = isExternal
+      ? Boolean(rec.hasDestructive)
+      : /\b(DROP\s+COLUMN|DROP\s+TABLE|TRUNCATE)\b/i.test(up);
+    const hasUnindexedFk = isExternal
+      ? Boolean(rec.hasUnindexedFk)
+      : (/\bREFERENCES\b/i.test(up) && !/CREATE\s+(UNIQUE\s+)?INDEX/i.test(up));
 
-    const parityOk = Boolean(!hasMissingDown && !hasDrift && pre === post);
-    const relatedFindings = (findingsList || []).filter((f) => f.meta === id);
+    const parityOk = isExternal
+      ? !hasMissingDown && (sourceFormat !== 'prisma' || !issuesList.length)
+      : Boolean(!hasMissingDown && !hasDrift && pre === post);
+
+    const relatedFindings = (findingsList || []).filter((f) => {
+      if (f.meta === id) return true;
+      if (isExternal && startLine && f.startLine === startLine && f.meta && f.meta.indexOf(id.split(' ')[0]) === 0) return true;
+      return false;
+    });
 
     let severityLevel = 'ready';
-    if (hasWriteLock || hasDrift || hasMissingDown) severityLevel = 'critical';
-    else if (hasDestructive) severityLevel = 'high';
-    else if (hasUnindexedFk) severityLevel = 'medium';
+    if (relatedFindings.some((f) => f.severity === 'critical') || hasWriteLock || hasDrift || hasMissingDown) severityLevel = 'critical';
+    else if (relatedFindings.some((f) => f.severity === 'high') || hasDestructive) severityLevel = 'high';
+    else if (relatedFindings.some((f) => f.severity === 'medium') || hasUnindexedFk || issuesList.length) severityLevel = 'medium';
 
     const remediations = [];
-    if (hasWriteLock) {
-      remediations.push('Use CREATE INDEX CONCURRENTLY');
-    }
-    if (hasDestructive) {
-      remediations.push('Split into additive expand + backfill + contract deploy');
-    }
-    if (hasDrift && !hasDestructive) {
-      remediations.push('Restore pre-migration snapshot before emergency rollback');
-    } else if (hasDrift && hasDestructive) {
-      remediations.push('Retain shadow column during N-1 deploy to prevent rollback drift');
-    }
-    if (hasMissingDown && hasUnindexedFk) {
-      remediations.push('Add paired downSql + FK index');
+    if (isExternal && relatedFindings.length) {
+      relatedFindings.forEach((rf) => {
+        if (rf.ruleId) remediations.push(rf.ruleId + ' · Line ' + (rf.startLine || 1) + ': ' + rf.title.replace(/`/g, '').slice(0, 72));
+      });
     } else {
-      if (hasMissingDown) remediations.push('Add tested reversible downSql');
-      if (hasUnindexedFk) remediations.push('Add supporting index on FK column');
+      if (hasWriteLock) {
+        remediations.push('Use CREATE INDEX CONCURRENTLY');
+      }
+      if (hasDestructive) {
+        remediations.push('Split into additive expand + backfill + contract deploy');
+      }
+      if (hasDrift && !hasDestructive) {
+        remediations.push('Restore pre-migration snapshot before emergency rollback');
+      } else if (hasDrift && hasDestructive) {
+        remediations.push('Retain shadow column during N-1 deploy to prevent rollback drift');
+      }
+      if (hasMissingDown && hasUnindexedFk) {
+        remediations.push('Add paired downSql + FK index');
+      } else {
+        if (hasMissingDown) remediations.push('Add tested reversible downSql');
+        if (hasUnindexedFk) remediations.push('Add supporting index on FK column');
+      }
     }
     if (!remediations.length) {
       remediations.push('Expand-Contract compliant · Safe for zero-downtime rollout');
@@ -298,12 +456,16 @@
 
     return {
       id,
-      tableName: extractTargetTable(up),
+      tableName: (rec && rec.tableName) || extractTargetTable(up),
       rows: safeRows,
       up,
       down,
       pre,
       post,
+      sourceFormat,
+      startLine,
+      issuesList,
+      fixPatch: (rec && rec.fixPatch) || (relatedFindings[0] && relatedFindings[0].fixPatch) || '',
       hasMissingDown,
       hasDrift,
       hasIncompleteChecksum,
@@ -358,13 +520,25 @@
     if (item.tableName) {
       idBlock.appendChild(el('span', 'table-tag', 'TBL: ' + item.tableName));
     }
+    if (item.startLine && item.sourceFormat && item.sourceFormat !== 'json') {
+      idBlock.appendChild(el('span', 'line-tag', 'LINE ' + item.startLine));
+    }
 
     const badges = el('div', 'mig-badges');
-    if (item.hasWriteLock) badges.appendChild(el('span', 'hazard-pill pill-lock', 'ACCESS EXCLUSIVE WRITE LOCK'));
-    if (item.hasDrift) badges.appendChild(el('span', 'hazard-pill pill-critical', 'CHECKSUM DRIFT'));
-    if (item.hasMissingDown) badges.appendChild(el('span', 'hazard-pill pill-critical', 'MISSING DOWN SQL'));
-    if (item.hasDestructive) badges.appendChild(el('span', 'hazard-pill pill-lock', 'DESTRUCTIVE DDL'));
-    if (item.hasUnindexedFk) badges.appendChild(el('span', 'hazard-pill pill-warn', 'UNINDEXED FK'));
+    if (item.issuesList && item.issuesList.length) {
+      item.issuesList.forEach((tag) => {
+        const isCrit = /WRITE LOCK|NOT NULL|TABLE REWRITE|EMPTY DOWNGRADE/i.test(tag);
+        const isHigh = /DESTRUCTIVE|VOLATILE|LOCKING FK|NON-NULL/i.test(tag);
+        const cls = isCrit ? 'pill-critical' : (isHigh ? 'pill-lock' : 'pill-warn');
+        badges.appendChild(el('span', 'hazard-pill ' + cls, tag));
+      });
+    } else {
+      if (item.hasWriteLock) badges.appendChild(el('span', 'hazard-pill pill-lock', 'ACCESS EXCLUSIVE WRITE LOCK'));
+      if (item.hasDrift) badges.appendChild(el('span', 'hazard-pill pill-critical', 'CHECKSUM DRIFT'));
+      if (item.hasMissingDown) badges.appendChild(el('span', 'hazard-pill pill-critical', 'MISSING DOWN SQL'));
+      if (item.hasDestructive) badges.appendChild(el('span', 'hazard-pill pill-lock', 'DESTRUCTIVE DDL'));
+      if (item.hasUnindexedFk) badges.appendChild(el('span', 'hazard-pill pill-warn', 'UNINDEXED FK'));
+    }
     if (item.severityLevel === 'ready') {
       badges.appendChild(el('span', 'hazard-pill pill-ready', 'ZERO-DOWNTIME READY'));
     }
@@ -452,7 +626,15 @@
       'div',
       'blast-lock-note ' + (item.hasWriteLock ? 'is-danger' : (item.hasDestructive ? 'is-warn' : 'is-safe'))
     );
-    if (item.hasWriteLock) {
+    if (item.hasWriteLock && item.sourceFormat && item.sourceFormat !== 'json') {
+      const hazardDesc = (item.issuesList && item.issuesList.length)
+        ? item.issuesList.join(' / ') + ' acquires a blocking table lock during production rollout.'
+        : 'Blocking DDL lock hazard detected at line ' + (item.startLine || 1) + '.';
+      lockNote.append(
+        el('strong', '', 'BLOCKED:'),
+        document.createTextNode(' ' + hazardDesc)
+      );
+    } else if (item.hasWriteLock) {
       lockNote.append(
         el('strong', '', 'BLOCKED:'),
         document.createTextNode(' Non-concurrent CREATE INDEX stalls reads & writes across ' + item.rows.toLocaleString() + ' rows.')
@@ -533,14 +715,26 @@
 
     const sqlStrip = el('div', 'sql-strip');
     const upLine = el('div', 'sql-line');
-    upLine.append(el('span', 'sql-dir', 'UP'), el('code', 'sql-code', item.up || '—'));
-
-    const downLine = el('div', 'sql-line' + (item.hasMissingDown ? ' is-missing-sql' : ''));
-    downLine.append(
-      el('span', 'sql-dir ' + (item.hasMissingDown ? 'dir-missing' : 'dir-down'), 'DOWN'),
-      el('code', 'sql-code', item.down || 'EMPTY — NO ROLLBACK SQL PROVIDED')
+    upLine.append(
+      el('span', 'sql-dir', item.sourceFormat && item.sourceFormat !== 'json' ? item.sourceFormat.toUpperCase() : 'UP'),
+      el('code', 'sql-code', item.up || '—')
     );
-    sqlStrip.append(upLine, downLine);
+
+    if (item.fixPatch && item.sourceFormat && item.sourceFormat !== 'json') {
+      const patchLine = el('div', 'sql-line is-patch-sql');
+      patchLine.append(
+        el('span', 'sql-dir dir-patch', 'PATCH'),
+        el('code', 'sql-code', item.fixPatch)
+      );
+      sqlStrip.append(upLine, patchLine);
+    } else {
+      const downLine = el('div', 'sql-line' + (item.hasMissingDown ? ' is-missing-sql' : ''));
+      downLine.append(
+        el('span', 'sql-dir ' + (item.hasMissingDown ? 'dir-missing' : 'dir-down'), 'DOWN'),
+        el('code', 'sql-code', item.down || 'EMPTY — NO ROLLBACK SQL PROVIDED')
+      );
+      sqlStrip.append(upLine, downLine);
+    }
     footer.appendChild(sqlStrip);
 
     const remBar = el('div', 'remediation-bar');
@@ -586,7 +780,9 @@
     const parsed = safeParseRegister(input);
     const rowLimit = parsed.rowLimit;
     const domainRows = result.domainRows || [];
-    const records = parsed.records || [];
+    const records = (Array.isArray(result.parsedRecords) && result.parsedRecords.length)
+      ? result.parsedRecords
+      : (parsed.records || []);
 
     const inspected = records.length
       ? records.map((rec, idx) => inspectMigrationRecord(rec, domainRows[idx], rowLimit, result.findings))
@@ -690,11 +886,12 @@
             td.className = 'cell-mono';
             td.textContent = textVal;
           } else if (c.key === 'parity') {
-            const tagCls = textVal === 'Parity OK' ? 'matrix-tag matrix-tag-ok' : 'matrix-tag matrix-tag-bad';
+            const isOkParity = /Parity OK|Down Section OK|Downgrade OK|^[1-9]\d*\s+@@index/i.test(textVal);
+            const tagCls = isOkParity ? 'matrix-tag matrix-tag-ok' : 'matrix-tag matrix-tag-bad';
             td.appendChild(el('span', tagCls, textVal));
           } else if (c.key === 'verdict') {
             const isClean = textVal === 'Zero-Downtime Ready';
-            const hasCrit = /WRITE LOCK|CHECKSUM DRIFT|MISSING DOWN/i.test(textVal);
+            const hasCrit = /WRITE LOCK|CHECKSUM DRIFT|MISSING DOWN|NOT NULL|TABLE REWRITE|EMPTY DOWNGRADE/i.test(textVal);
             const tagCls = isClean
               ? 'matrix-tag matrix-tag-ok'
               : (hasCrit ? 'matrix-tag matrix-tag-bad' : 'matrix-tag matrix-tag-warn');
@@ -758,14 +955,54 @@
     });
     btnWrap.appendChild(jsonBtn);
 
+    if (typeof Tool.toSarif === 'function') {
+      const sarifBtn = el('button', 'button button-quiet', 'Export SARIF 2.1.0 ↓');
+      sarifBtn.type = 'button';
+      sarifBtn.setAttribute('data-export-sarif', '1');
+      sarifBtn.addEventListener('click', () => {
+        const uri = activeSourceFilename || (lastResult && lastResult.sourceUri) || 'migration-input';
+        const sarifObj = Tool.toSarif(lastResult, uri);
+        downloadBlob(
+          spec.id.toLowerCase() + '-migration-rig.sarif.json',
+          JSON.stringify(sarifObj, null, 2),
+          'application/sarif+json'
+        );
+        setStatus('Exported OASIS SARIF 2.1.0 report (' + spec.id.toLowerCase() + '-migration-rig.sarif.json).', 'good');
+      });
+      btnWrap.appendChild(sarifBtn);
+    }
+
+    if (typeof Tool.toMarkdown === 'function') {
+      const mdBtn = el('button', 'button button-quiet', 'Copy PR Markdown');
+      mdBtn.type = 'button';
+      mdBtn.setAttribute('data-copy-markdown', '1');
+      mdBtn.addEventListener('click', () => {
+        const uri = activeSourceFilename || (lastResult && lastResult.sourceUri) || 'migration-input';
+        const mdText = Tool.toMarkdown(lastResult, uri);
+        copyTextToClipboard(
+          mdText,
+          () => {
+            mdBtn.textContent = 'Copied PR Markdown ✓';
+            setStatus('Copied PR Markdown summary + rewrite patches to clipboard.', 'good');
+            setTimeout(() => { mdBtn.textContent = 'Copy PR Markdown'; }, 2000);
+          },
+          () => {
+            downloadBlob(spec.id.toLowerCase() + '-pr-summary.md', mdText, 'text/markdown;charset=utf-8');
+            setStatus('Clipboard unavailable — downloaded PR Markdown (' + spec.id.toLowerCase() + '-pr-summary.md).', 'good');
+          }
+        );
+      });
+      btnWrap.appendChild(mdBtn);
+    }
+
     if (result.artifact) {
-      const artBtn = el('button', 'button button-quiet', 'Download Artifact ↓');
+      const artBtn = el('button', 'button button-quiet', 'Download Patch ↓');
       artBtn.type = 'button';
       artBtn.setAttribute('data-export-artifact', '1');
       artBtn.addEventListener('click', () => {
-        const ext = result.artifactExt || '.md';
-        downloadBlob(spec.id.toLowerCase() + '-artifact' + ext, result.artifact, 'text/plain;charset=utf-8');
-        setStatus('Downloaded artifact (' + ext + ').', 'good');
+        const ext = result.artifactExt || '.sql';
+        downloadBlob(spec.id.toLowerCase() + '-lock-safe-patch' + ext, result.artifact, 'text/plain;charset=utf-8');
+        setStatus('Downloaded lock-safe patch artifact (' + ext + ').', 'good');
       });
       btnWrap.appendChild(artBtn);
     }
@@ -846,8 +1083,44 @@
         appendFormattedText(p, item.detail);
         card.appendChild(p);
 
+        const metaRow = el('div', 'finding-meta-row');
+        if (item.ruleId) {
+          metaRow.appendChild(el('span', 'finding-rule-tag', item.ruleId));
+        }
+        if (item.startLine && item.startLine > 0) {
+          metaRow.appendChild(el('span', 'finding-line-tag', 'LINE ' + item.startLine));
+        }
         if (item.meta) {
-          card.appendChild(el('small', '', 'MIGRATION: ' + item.meta));
+          metaRow.appendChild(el('small', '', 'TARGET: ' + item.meta));
+        }
+        if (metaRow.childNodes.length) {
+          card.appendChild(metaRow);
+        }
+
+        if (item.fixPatch) {
+          const patchBox = el('div', 'finding-patch');
+          const patchHead = el('div', 'finding-patch-head');
+          patchHead.appendChild(el('span', 'finding-patch-label', 'SUGGESTED LOCK-SAFE REWRITE PATCH'));
+          const copyPatchBtn = el('button', 'copy-patch-btn', 'Copy Patch');
+          copyPatchBtn.type = 'button';
+          copyPatchBtn.addEventListener('click', () => {
+            copyTextToClipboard(
+              item.fixPatch,
+              () => {
+                copyPatchBtn.textContent = 'Copied ✓';
+                setStatus('Copied lock-safe rewrite patch (' + (item.ruleId || 'T148') + ').', 'good');
+                setTimeout(() => { copyPatchBtn.textContent = 'Copy Patch'; }, 1800);
+              },
+              () => {
+                setStatus('Clipboard write blocked by browser.', 'warn');
+              }
+            );
+          });
+          patchHead.appendChild(copyPatchBtn);
+          const pre = el('pre', 'finding-patch-code');
+          pre.appendChild(el('code', '', item.fixPatch));
+          patchBox.append(patchHead, pre);
+          card.appendChild(patchBox);
         }
         wrap.appendChild(card);
       });
@@ -878,7 +1151,8 @@
   function execute() {
     try {
       const input = collectInput();
-      const result = Tool.run(input);
+      const opts = activeSourceFilename ? { filename: activeSourceFilename } : undefined;
+      const result = Tool.run(input, opts);
       activeSeverity = 'all';
       activePlateFilter = 'all';
       focusedMigrationId = null;
@@ -888,7 +1162,7 @@
       const box = el('div', 'error-box');
       box.append(
         el('strong', '', 'Input validation blocked execution'),
-        el('p', '', (err && err.message) || 'Invalid migration register input.')
+        el('p', '', (err && err.message) || 'Invalid migration register or DDL input.')
       );
       output.appendChild(box);
       setStatus('Validation error: ' + ((err && err.message) || 'check input'), 'bad');
@@ -897,6 +1171,7 @@
 
   sampleBtn.addEventListener('click', () => {
     activePresetId = (spec.presets && spec.presets[0] && spec.presets[0].id) || null;
+    activeSourceFilename = null;
     syncPresetChips();
     applyInputData(spec.sample);
     setStatus('Seeded sample loaded.', 'neutral');
@@ -905,6 +1180,7 @@
 
   clearBtn.addEventListener('click', () => {
     activePresetId = null;
+    activeSourceFilename = null;
     focusedMigrationId = null;
     syncPresetChips();
     fields.querySelectorAll('[data-key]').forEach((c) => {
@@ -912,7 +1188,7 @@
       else c.value = '';
     });
     updateLiveTelemetry();
-    renderEmptyState('Register cleared.', 'Paste a migration JSON register, drop a local file, or select a scenario preset.');
+    renderEmptyState('Register cleared.', 'Paste a migration JSON register, raw .sql DDL, schema.prisma, or Alembic .py — or drop a local file.');
     setStatus('Cleared input fields.', 'neutral');
   });
 

@@ -1939,6 +1939,143 @@ textarea:focus, input:focus, select:focus {
   overflow-wrap: anywhere;
 }
 
+textarea.drag-over {
+  background: var(--teal-soft);
+  border-color: var(--teal);
+  border-style: dashed;
+}
+
+.line-tag {
+  padding: 2px 7px;
+  background: var(--orange-soft);
+  color: var(--orange-dark);
+  border: 1px solid var(--orange-border);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  border-radius: 2px;
+}
+
+.sql-line.is-patch-sql {
+  border-color: var(--teal-border);
+  background: var(--teal-soft);
+}
+
+.sql-dir.dir-patch {
+  background: var(--teal-dark);
+}
+
+.finding-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.finding-meta-row small {
+  margin-top: 0;
+}
+
+.finding-rule-tag {
+  display: inline-block;
+  padding: 2px 7px;
+  background: var(--ink);
+  color: #ffffff;
+  border-radius: 2px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.finding-line-tag {
+  display: inline-block;
+  padding: 2px 7px;
+  background: var(--orange-soft);
+  border: 1px solid var(--orange-border);
+  color: var(--orange-dark);
+  border-radius: 2px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.finding-patch {
+  margin-top: 10px;
+  border: 1.5px solid var(--teal-border);
+  border-radius: 3px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.finding-patch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  background: var(--teal-soft);
+  border-bottom: 1px solid var(--teal-border);
+}
+
+.finding-patch-label {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--teal-dark);
+}
+
+.copy-patch-btn {
+  padding: 2px 8px;
+  border: 1px solid var(--teal-dark);
+  border-radius: 2px;
+  background: #ffffff;
+  color: var(--teal-dark);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.copy-patch-btn:hover {
+  background: var(--teal-dark);
+  color: #ffffff;
+}
+
+.finding-patch-code {
+  margin: 0;
+  padding: 9px 11px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: #ffffff;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.finding-patch-code code {
+  background: transparent;
+  padding: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.sr-copy-buffer {
+  position: fixed;
+  top: -9999px;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
 /* Error Validation Box */
 .error-box {
   margin: 22px;

@@ -175,3 +175,8 @@ if (report.case.gate === 'Blocked') process.exit(1);
 | 📡 **Flake Radar** | Expose retry-masked CI flakes, compute transition entropy & enforce quarantine SLAs | [Open](https://navigatorslab.com/Flake-Radar) | [Repo](https://github.com/Kayforkind/NavigatorsLab-Flake-Radar) |
 | 📖 **Migration Rig Guide** | Full 4-step workflow guide, specs & conceptual architecture | [Guide](https://navigatorslab.com/apps/migration-rig/) | [Repo](https://github.com/Kayforkind/NavigatorsLab-Migration-Rig) |
 | 🧭 **All 29 NavigatorsLab Tools** | Explore all Dev & QA sandboxes, privacy utilities & studios | [Catalog](https://navigatorslab.com/#catalog) | [Repo](https://github.com/Kayforkind/NavigatorsLab-Tools) |
+
+## What's New in v3.5.0
+
+- Native `.sql` DDL, `schema.prisma`, and Alembic `.py` statement lexer with exact line numbers, lock-safe `CONCURRENTLY` rewrite patches, OASIS SARIF `2.1.0` export, and PR Markdown summary.
+- Compatible with local zero-dependency CLI (`--sarif`, `--md`) and MCP stdio server.

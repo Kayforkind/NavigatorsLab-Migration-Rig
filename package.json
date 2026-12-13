@@ -1,36 +1,12 @@
 {
-  "name": "navigatorslab-migration-rig",
-  "version": "1.0.0",
-  "description": "Migration Rig — Catch ACCESS EXCLUSIVE write locks, checksum drift & broken DB rollbacks offline. Free, MIT open-source, 100% in-browser.",
-  "homepage": "https://navigatorslab.com/Migration-Rig",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/Kayforkind/NavigatorsLab-Migration-Rig.git"
-  },
-  "bugs": {
-    "url": "https://github.com/Kayforkind/NavigatorsLab-Migration-Rig/issues"
-  },
-  "license": "MIT",
-  "author": "NavigatorsLab <https://navigatorslab.com>",
-  "keywords": [
-    "database-migrations",
-    "postgresql",
-    "sql",
-    "zero-downtime",
-    "devops",
-    "ddl",
-    "qa-tools",
-    "navigatorslab-tools",
-    "client-side",
-    "offline-first",
-    "zero-dependencies",
-    "mit-license"
-  ],
-  "main": "logic.js",
+  "name": "500-migration-rig",
+  "version": "3.0.0",
+  "private": true,
+  "description": "T148 Migration Rig - standalone local product",
+  "type": "commonjs",
   "scripts": {
     "start": "node server.cjs",
-    "test": "node --test test.cjs",
-    "check": "node --check logic.js && node --check assets/app.js && node --check server.cjs"
+    "test": "node --test test.cjs"
   },
   "engines": {
     "node": ">=20"

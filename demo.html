@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="color-scheme" content="light">
-  <meta name="description" content="T148 Migration Rig — Structural SQL up/down roundtrip checksum parity verifier, large-table ACCESS EXCLUSIVE lock blast-radius scanner, and expand-contract DDL guard.">
+  <meta name="description" content="T148 Migration Rig — Structural SQL up/down roundtrip checksum parity verifier, raw .sql / Prisma / Alembic lock hazard scanner, lock-safe CONCURRENTLY rewrite patches, and SARIF 2.1.0 export.">
   <title>T148 · Migration Rig — Blueprint &amp; Hazard Telemetry</title>
   <link rel="stylesheet" href="./assets/styles.css">
 </head>
@@ -15,9 +15,9 @@
   <header class="plate-header">
     <div class="plate-header-inner">
       <div class="header-left">
-        <a class="back-stamp" href="https://navigatorslab.com/Migration-Rig" aria-label="Back to NavigatorsLab tools catalog">
+        <a class="back-stamp" href="https://navigatorslab.com/Migration-Rig" aria-label="Back to 500 app catalog">
           <span aria-hidden="true">←</span>
-          <span>NavigatorsLab</span>
+          <span>500 Catalog</span>
         </a>
         <div class="plate-identity">
           <span class="rig-emblem" aria-hidden="true">
@@ -33,7 +33,7 @@
           <div class="plate-title-group">
             <div class="plate-code-row">
               <span class="code-badge">T148</span>
-              <span class="rev-tag">REV 3.0 · PORT 5247</span>
+              <span class="rev-tag">REV 3.5 · PORT 5247</span>
             </div>
             <strong class="brand-name">Migration Rig</strong>
           </div>
@@ -65,13 +65,13 @@
         </div>
         <h1 id="rig-heading">Migration Rig</h1>
         <p class="spec-lede">
-          Verifies up/down roundtrip row-checksum parity, blocks non-concurrent index locks on large tables, flags irreversible DROP/TRUNCATE steps, and checks FK indexes before production rollout.
+          Verifies up/down roundtrip row-checksum parity and parses raw <code>.sql</code> DDL, <code>schema.prisma</code>, and Alembic <code>.py</code> migrations to block non-concurrent index locks, unsafe table rewrites, and irreversible drops with lock-safe patches &amp; SARIF 2.1.0 export.
         </p>
         <div class="cap-strip" aria-label="Core inspection modules">
           <span class="badge-tag">Up/Down Checksum Parity</span>
-          <span class="badge-tag">Log-Scale Lock Blast-Radius</span>
-          <span class="badge-tag">Non-Concurrent Index Blocker</span>
-          <span class="badge-tag">Expand-Contract DDL Guard</span>
+          <span class="badge-tag">Raw .sql / Prisma / Alembic</span>
+          <span class="badge-tag">CONCURRENTLY Rewrite Patches</span>
+          <span class="badge-tag">SARIF 2.1.0 &amp; PR Markdown</span>
         </div>
       </div>
 
@@ -81,10 +81,10 @@
           <span class="mono-dim">CASE-T148</span>
         </div>
         <ol class="protocol-steps">
-          <li><span>01</span>Load migration verification records (<code>migrationId</code>, <code>tableRows</code>, <code>upSql</code>, <code>downSql</code>, SHA-256 checksums).</li>
-          <li><span>02</span>Verify paired <code>downSql</code> restores <code>postRollbackChecksum === preChecksum</code>.</li>
-          <li><span>03</span>Block <code>CREATE INDEX</code> without <code>CONCURRENTLY</code> at or above row threshold.</li>
-          <li><span>04</span>Flag <code>DROP COLUMN</code> / <code>DROP TABLE</code> / <code>TRUNCATE</code> &amp; unindexed FKs.</li>
+          <li><span>01</span>Load a JSON migration register or drop/paste raw <code>.sql</code> DDL, <code>schema.prisma</code>, or Alembic <code>.py</code>.</li>
+          <li><span>02</span>Verify paired <code>downSql</code> / <code>-- migrate:down</code> / <code>downgrade()</code> &amp; checksum parity.</li>
+          <li><span>03</span>Block non-concurrent <code>CREATE INDEX</code>, <code>ADD COLUMN NOT NULL</code>, <code>ALTER TYPE</code> &amp; missing <code>lock_timeout</code>.</li>
+          <li><span>04</span>Flag <code>DROP</code>/<code>TRUNCATE</code> &amp; unindexed FKs, then export rewrite patches, SARIF 2.1.0, or PR Markdown.</li>
         </ol>
         <div class="problem-strip">
           <strong>Hazard Scope:</strong> Forward-only tests on empty local DBs hide <code>ACCESS EXCLUSIVE</code> locks on multi-million-row tables and silent rollback data loss.
@@ -100,7 +100,7 @@
             <span class="band-index">BAND 01</span>
             <div>
               <p class="eyebrow">MIGRATION REGISTER INPUT</p>
-              <h2 id="register-heading">Database Migration Roundtrip &amp; Lock Audit Register (JSON)</h2>
+              <h2 id="register-heading">Migration Register &amp; Raw DDL Input (JSON / .sql / .prisma / .py)</h2>
             </div>
           </div>
           <div class="actions">
@@ -172,7 +172,7 @@
           <div class="empty-result">
             <span class="empty-mark" aria-hidden="true">⊞</span>
             <h3>Awaiting Migration Register</h3>
-            <p>Select a scenario preset, drop a local JSON register, or click Run Migration Rig to inspect lock blast-radius and SHA-256 parity.</p>
+            <p>Select a scenario preset, drop a local .sql / .prisma / .py / .json file, or click Run Migration Rig to inspect lock blast-radius, rewrite patches, and parity.</p>
           </div>
         </section>
       </section>
@@ -180,9 +180,9 @@
   </main>
 
   <footer class="blueprint-footer">
-    <span><strong>T148</strong> · Migration Rig (v3.0)</span>
+    <span><strong>T148</strong> · Migration Rig (v3.5)</span>
     <span>Structural Blueprint &amp; Hazard Telemetry · 100% Local Offline Engine</span>
-    <a href="https://navigatorslab.com/Migration-Rig">← NavigatorsLab Standalone Catalog</a>
+    <a href="https://navigatorslab.com/Migration-Rig">← 500 Standalone Catalog</a>
   </footer>
 
   <script src="./logic.js"></script>
